@@ -120,7 +120,10 @@ def test_inline_javascript_blocks_parse_with_node(rel_path: str) -> None:
             js_file = Path(tmp) / f"snippet_{idx}.js"
             js_file.write_text(snippet, encoding="utf-8")
             proc = subprocess.run(
-                [node_bin, "--check", str(js_file)], capture_output=True, text=True
+                [node_bin, "--check", str(js_file)],
+                check=False,
+                capture_output=True,
+                text=True,
             )
             assert proc.returncode == 0, f"JS syntax error in {rel_path} [#{idx}]:\n{proc.stderr}"
 
