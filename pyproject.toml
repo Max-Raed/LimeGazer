@@ -1,0 +1,14 @@
+[project]
+name = "limegazer"
+version = "1.1.0"
+description = "LimeSurvey Fruity child theme integrating client-side WebGazer.js eye tracking"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

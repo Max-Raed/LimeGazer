@@ -27,21 +27,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="generator" content="LimeSurvey http://www.limesurvey.org" />
     
-    <!-- IMPORT WebGazer -->
-    <script src="./files/webgazer.js ></script>  
-
-    <script type = "text/javascript" >
-
-        webgazer.setGazeListener(function(data, elapsedTime) {
-            if (data == null) {
-                return;
+    {# WebGazer.js is registered via config.xml (<files><js><add>./files/webgazer.js</add></js></files>)
+       so LimeSurvey's Yii asset manager publishes the correct URL across all survey routes. #}
+    <script type="text/javascript">
+        window.initLimeGazer = function(onGazeCallback) {
+            if (typeof webgazer === 'undefined') {
+                console.warn('WebGazer.js is not loaded yet.');
+                return null;
             }
-            var xprediction = data.x; //these x coordinates are relative to the viewport
-            var yprediction = data.y; //these y coordinates are relative to the viewport
-            console.log(elapsedTime); //elapsed time is based on time since begin was called
-        }).begin();
-     
-     </script>
+            return webgazer.setGazeListener(function(data, elapsedTime) {
+                var videoEl = document.getElementById('webgazerVideoContainer');
+                if (videoEl) {
+                    videoEl.style.display = 'none';
+                }
+                if (data == null) {
+                    return;
+                }
+                localStorage.setItem('GazePredictionX', String(data.x));
+                localStorage.setItem('GazePredictionY', String(data.y));
+                if (typeof onGazeCallback === 'function') {
+                    onGazeCallback(data, elapsedTime);
+                }
+            }).begin();
+        };
+    </script>
 
     {{ aSurveyInfo.metas }}
 

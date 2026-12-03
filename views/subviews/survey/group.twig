@@ -22,26 +22,32 @@
 
 <script>
     function onGazeClick() {
+        if (typeof webgazer === 'undefined') {
+            console.warn('WebGazer.js is not loaded.');
+            return;
+        }
         webgazer.setGazeListener(function(data, elapsedTime) {
             if (data == null) {
                 return;
             }
-            var xprediction = data.x; //these x coordinates are relative to the viewport
-            var yprediction = data.y; //these y coordinates are relative to the viewport
-            console.log(elapsedTime); //elapsed time is based on time since begin was called
+            localStorage.setItem('GazePredictionX', String(data.x));
+            localStorage.setItem('GazePredictionY', String(data.y));
         }).begin();
 
-        var prediction = webgazer.getCurrentPrediction();
-        if (prediction) {
-            var x = prediction.x;
-            var y = prediction.y;      
-            console.log(x);
-            var gaze = document.getElementById("gaze");
-            gaze.style.display = 'block';
-            document.getElementById("GazeData").innerHTML = "GazeX: " + GazeData.GazeX + " GazeY: " + GazeData.GazeY;
-        } else {
-            console.log("prediction failed");
-        }
+        Promise.resolve(webgazer.getCurrentPrediction()).then(function(prediction) {
+            if (prediction) {
+                var x = prediction.x;
+                var y = prediction.y;
+                var gaze = document.getElementById('gaze');
+                if (gaze) {
+                    gaze.style.display = 'block';
+                }
+                var gazeDataEl = document.getElementById('GazeData');
+                if (gazeDataEl) {
+                    gazeDataEl.textContent = 'GazeX: ' + x.toFixed(1) + ' GazeY: ' + y.toFixed(1);
+                }
+            }
+        });
     }
 </script>
       

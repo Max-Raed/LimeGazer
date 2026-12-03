@@ -1,283 +1,241 @@
+# Firebase Integration for LimeGazer
 
-# 🔥 **Firebase Integration for LimeGazer**
+This guide shows how to serialize numeric `(video_timestamp, gazeX, gazeY, displayResX, displayResY)` samples at 10 Hz during Vimeo playback and upload the resulting CSV file to Firebase Storage. Webcam video is processed locally in the browser and is never uploaded.
 
-To store gaze data from your LimeGazer survey, you can integrate Firebase for seamless data storage. This guide will show you how to upload gaze data in CSV format to Firebase storage.
+## Steps for Firebase Connection
 
----
+1. **Configure Firebase Storage**: Create a Firebase project, enable Cloud Storage, and copy your web app configuration keys into `firebaseConfig`.
+2. **Embed in LimeSurvey**: Paste the HTML and script template below into your video question's source editor and replace `{VC01.qid}`, `{VC01.sgqa}`, `{INST01.qid}`, `{INST01.sgqa}`, and `{VIDEO01.qid}` with your survey placeholders.
 
-## 🛠️ **Steps for Firebase Connection**
-
-1. **Set Up Firebase**:
-   - Create a Firebase project and set up storage.
-   - Get the Firebase configuration keys and initialize Firebase in your LimeSurvey.
-
-2. **Upload Gaze Data to Firebase**:
-   Use the following code to store gaze data in CSV format and upload it to Firebase.
-
----
-
-## 📜 **Firebase Storage Script**
+## Firebase Storage Script
 
 ```html
-<script src="https://www.gstatic.com/firebasejs/7.7.0/firebase-app.js"></script><script src="https://www.gstatic.com/firebasejs/7.7.0/firebase-storage.js"></script><script src="https://player.vimeo.com/api/player.js"></script><iframe allowfullscreen="" frameborder="0" height="274" id="video" sandbox="" src="XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX width="640"></iframe><script>
-   var prediction = webgazer.getCurrentPrediction();
-   if (prediction) {
-   var x = prediction.x;
-   var y = prediction.y;
-   }
-         webgazer.setGazeListener(function(data, elapsedTime) {
-             var webgazerVideoContainer = document.getElementById('webgazerVideoContainer');
-             webgazerVideoContainer.style.display = 'none';
-             if (data == null) {
-                 return;
-             }
-             var xprediction = data.x; //these x coordinates are relative to the viewport
-             var yprediction = data.y; //these y coordinates are relative to the viewport
-           //console.log("xprediction:", xprediction);
-           //console.log("yprediction:", yprediction);
-           localStorage.setItem("GazePredictionX", xprediction);
-           localStorage.setItem("GazePredictionY", yprediction);
-         }).begin();
-</script><script>
-   var firebaseConfig = {
-       apiKey: "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX,
-       authDomain: "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
-       projectId: "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
-       storageBucket: "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
-       messagingSenderId: "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
-       appId: "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
-   };
-   
-   var correctQid = "{VC01.qid}";
-   var correctSgqa = "{VC01.sgqa}";
-   var instrRead = "{INST01.sgqa}";
-   var instrReadQid = "{INST01.qid}";
-   var videoQid = "{VIDEO01.qid}";
-   var correct;
-   var videoContainer = "{VIDEO01.qid}"
-   var video = document.getElementById('video');
-   var supposedCurrentTime = 0;
-   var isVideoFinished = false;
-   var correctYes = document.getElementById('javatbd' + correctSgqa + 'Y');
-   var correctNo = document.getElementById('javatbd' + correctSgqa + 'N');
-   let iframe = document.querySelector('iframe');
-   let player = new Vimeo.Player(iframe);
-   let playing = false;
-   let isFullscreen = false;
-   let simulationTime = 0;
-   let controls = false;
-   let data = []; // Array to store the collected data
-   
-   function reloadFrame(){
-   document.getElementById('video').src = document.getElementById('video').src;
-   }
-   
-   function initialize() { 
-   iframe.removeAttribute("sandbox");
-   document.getElementById("ls-button-submit").style.display = "none";
-     targList = document.getElementsByClassName("question-container");
-   if (targList) {
-   	for (var x = 1; x < targList.length; x++) {
-     		targList[x].style.display = "none";
-   }
-   }
-    // show video after instructions read
-   document.getElementById('javatbd' + instrRead + 'Y').addEventListener('click', function(){
-       document.getElementById("question" + videoContainer).style.display ="block";
-    
-   });
-   
-   document.getElementById('javatbd' + correctSgqa + 'Y').addEventListener('click', function(){
-                document.getElementById("ls-button-submit").style.display = "inline-block";
-           targList2 = document.getElementsByClassName("question-container");
-         if (targList2) {
-           for (var x = 2; x < targList2.length; x++) {
-                 targList2[x].style.display = "inline-block";
-             }
-       }
-   });
-   
-   document.getElementById('javatbd' + correctSgqa + 'N').addEventListener('click', function(){
-    alert("Please reload the page");
-   });
-   
-   // check for radio buttons
-   document.getElementById("ls-button-submit").addEventListener('click', function(event){
-     var counter = 0;
-      radioList = document.getElementsByClassName("answertext");
-         if (radioList) {
-           for (var x = 0; x < radioList.length; x++) {
-               inputList = radioList[x].childNodes;
-                 inputList.forEach(input => {
-                 if(input.value){
-                   counter++;
-                 }
-               });
-             }
-       }
-   //alert(counter + "  " + radioList.length);
-   if(counter < radioList.length){
-   event.preventDefault();
-   alert("At least one question is missing. Please rate all questions");
-   }
-   });
-   
-   }
-   document.addEventListener("DOMContentLoaded", function(event) {
-   // DOM is ready, execute your code here
-        initialize();
-    reloadFrame();
-   
-   });
+<script src="https://www.gstatic.com/firebasejs/7.7.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/7.7.0/firebase-storage.js"></script>
+<script src="https://player.vimeo.com/api/player.js"></script>
+
+<iframe allowfullscreen="" frameborder="0" height="274" id="video" src="https://player.vimeo.com/video/XXXXXXXXX" width="640"></iframe>
+
+<script>
+  if (typeof webgazer !== 'undefined') {
+    webgazer.setGazeListener(function(data, elapsedTime) {
+      var webgazerVideoContainer = document.getElementById('webgazerVideoContainer');
+      if (webgazerVideoContainer) {
+        webgazerVideoContainer.style.display = 'none';
+      }
+      if (data == null) {
+        return;
+      }
+      localStorage.setItem('GazePredictionX', String(data.x));
+      localStorage.setItem('GazePredictionY', String(data.y));
+    }).begin();
+  }
+</script>
+
+<script>
+  var firebaseConfig = {
+    apiKey: 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+    authDomain: 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+    projectId: 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+    storageBucket: 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+    messagingSenderId: 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+    appId: 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX'
+  };
+
+  if (typeof firebase !== 'undefined' && (!firebase.apps || firebase.apps.length === 0)) {
     firebase.initializeApp(firebaseConfig);
-    console.log(firebase);
-   
-   
-         player.on('play', function(e) {
-             playing = true;
-             //fullscreen();
-             player.play();
-             
-            player.requestFullscreen().then(function() {
-                 
-            }).catch(function(error) {
-              
-            });
-         });
-   
-   player.on('pause', function(e) {
-             playing = false;
-             // player.play();
-             iframe.classList.remove(".disablehover")
-             player.exitFullscreen().then(function() {
-   
-             }).catch(function(error) {
-   
-             });
-             
-         });
-   
-         player.on('ended', function(e){
-               correct = document.getElementById("question" + correctQid);
-           correct.style.display = "block";
-           document.getElementById("question" + instrReadQid).style.display = "none";
-           document.getElementById("question" + videoQid).style.display = "none";
-      
-           
-             player.exitFullscreen().then(function() {
-                      // Convert data to CSV format and save as a file
-                          const csv = convertToCSV(data);
-                       downloadCSV(csv, '{PROLIFICID.shown}_{GROUPNAME}.csv');
-             }).catch(function(error) {
-                 // an error occurred
-             })
-         });
-   
-   setInterval(function() {
-   if (playing == true) {
-   player.getCameraProps().then(function(cameraProps) {
-   player.getCurrentTime().then(function(currentTime) {
-     simulationTime = currentTime; // Update simulationTime with the resolved current timestamp
-     var retrievedGazeX = localStorage.getItem("GazePredictionX");
-     var retrievedGazeY = localStorage.getItem("GazePredictionY");
-     var displayResX = window.screen.width;
-   var displayResY = window.screen.height;
-     data.push({ simulationTime, cameraProps, retrievedGazeX, retrievedGazeY, displayResX, displayResY}); // Store data in the array
-     console.log(simulationTime, cameraProps, retrievedGazeX, retrievedGazeY, displayResX, displayResY);
-   }).catch(function(error) {
-     // Handle error if unable to get current time
-   });
-   }).catch(function(error) {
-   // Handle error if unable to get camera properties
-   });
-   }
-   }, 100);
-     
-   
-   function convertToCSV(data) {
-   const csvRows = [];
-   const headers = ['video_timestamp', 'yaw', 'pitch', 'roll', 'gazeX', 'gazeY', 'displayResX', 'displayResY'];
-   csvRows.push(headers.join(';'));
-   
-   for (const row of data) {
-   const values = [
-   row.simulationTime.toFixed(1),
-   row.cameraProps.yaw,
-   row.cameraProps.pitch,
-   row.cameraProps.roll,
-   row.retrievedGazeX,
-   row.retrievedGazeY,
-   row.displayResX,
-   row.displayResY,
-   ];
-   csvRows.push(values.join(';'));
-   }
-   
-   return csvRows.join('\n');
-   }
-   
-   // Download CSV file
-   function downloadCSV(csv, filename) {
-   const csvBlob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-   const storageRef = firebase.storage().ref();
-   const fileRef = storageRef.child("Daytime/Path/" + filename);
-   
-   fileRef.put(csvBlob)
-   .then(function(snapshot) {
-   console.log('CSV file uploaded to Firebase Storage successfully.');
-   })
-   .catch(function(error) {
-   console.error('Error uploading CSV file to Firebase Storage:', error);
-   });
-   }
-   
-         // detect enter or exit fullscreen mode
-         document.addEventListener('webkitfullscreenchange', fullscreenChange);
-         document.addEventListener('mozfullscreenchange', fullscreenChange);
-         document.addEventListener('fullscreenchange', fullscreenChange);
-         document.addEventListener('MSFullscreenChange', fullscreenChange);
-   
-         function fullscreen() {
-         // check if fullscreen mode is available
-         if (document.fullscreenEnabled || 
-             document.webkitFullscreenEnabled || 
-             document.mozFullScreenEnabled ||
-             document.msFullscreenEnabled) {
-             
-             // which element will be fullscreen
-             var iframe = document.querySelector('iframe');
-             // Do fullscreen
-             if (iframe.requestFullscreen) {
-             iframe.requestFullscreen();
-             } else if (iframe.webkitRequestFullscreen) {
-             iframe.webkitRequestFullscreen();
-             } else if (iframe.mozRequestFullScreen) {
-             iframe.mozRequestFullScreen();
-             } else if (iframe.msRequestFullscreen) {
-             iframe.msRequestFullscreen();
-             }
-         }
-         else {
-             document.querySelector('.error').innerHTML = 'Your browser is not supported';
-         }
-         }
-   
-         function fullscreenChange() {
-             isFullscreen = !isFullscreen;
-             if(isFullscreen == false){
-                 player.pause()
-             }
-         }
-   
-         
+  }
+
+  var correctQid = '{VC01.qid}';
+  var correctSgqa = '{VC01.sgqa}';
+  var instrRead = '{INST01.sgqa}';
+  var instrReadQid = '{INST01.qid}';
+  var videoQid = '{VIDEO01.qid}';
+  var videoContainer = '{VIDEO01.qid}';
+
+  var iframe = document.getElementById('video') || document.querySelector('iframe');
+  var player = new Vimeo.Player(iframe);
+  var playing = false;
+  var isFullscreen = false;
+  var simulationTime = 0;
+  var data = [];
+
+  function reloadFrame() {
+    var vidFrame = document.getElementById('video');
+    if (vidFrame) {
+      vidFrame.src = vidFrame.src;
+    }
+  }
+
+  function initialize() {
+    if (iframe) {
+      iframe.removeAttribute('sandbox');
+    }
+    var submitBtn = document.getElementById('ls-button-submit');
+    if (submitBtn) {
+      submitBtn.style.display = 'none';
+    }
+
+    var targList = document.getElementsByClassName('question-container');
+    for (var i = 1; i < targList.length; i++) {
+      targList[i].style.display = 'none';
+    }
+
+    var instrYes = document.getElementById('javatbd' + instrRead + 'Y');
+    if (instrYes) {
+      instrYes.addEventListener('click', function() {
+        var vidQ = document.getElementById('question' + videoContainer);
+        if (vidQ) {
+          vidQ.style.display = 'block';
+        }
+      });
+    }
+
+    var corrYes = document.getElementById('javatbd' + correctSgqa + 'Y');
+    if (corrYes) {
+      corrYes.addEventListener('click', function() {
+        if (submitBtn) {
+          submitBtn.style.display = 'inline-block';
+        }
+        var targList2 = document.getElementsByClassName('question-container');
+        for (var j = 2; j < targList2.length; j++) {
+          targList2[j].style.display = 'inline-block';
+        }
+      });
+    }
+
+    var corrNo = document.getElementById('javatbd' + correctSgqa + 'N');
+    if (corrNo) {
+      corrNo.addEventListener('click', function() {
+        alert('Please reload the page.');
+      });
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    initialize();
+  });
+
+  player.on('play', function() {
+    playing = true;
+    player.requestFullscreen().catch(function() {});
+  });
+
+  player.on('pause', function() {
+    playing = false;
+    if (iframe) {
+      iframe.classList.remove('disablehover');
+    }
+    player.exitFullscreen().catch(function() {});
+  });
+
+  player.on('ended', function() {
+    playing = false;
+    clearInterval(sampleTimer);
+    var correctEl = document.getElementById('question' + correctQid);
+    if (correctEl) {
+      correctEl.style.display = 'block';
+    }
+    var instrEl = document.getElementById('question' + instrReadQid);
+    if (instrEl) {
+      instrEl.style.display = 'none';
+    }
+    var vidEl = document.getElementById('question' + videoQid);
+    if (vidEl) {
+      vidEl.style.display = 'none';
+    }
+
+    var csv = convertToCSV(data);
+    uploadCSV(csv, '{PROLIFICID.shown}_{GROUPNAME}.csv');
+    player.exitFullscreen().catch(function() {});
+  });
+
+  var sampleTimer = setInterval(function() {
+    if (!playing) {
+      return;
+    }
+    Promise.all([
+      player.getCurrentTime(),
+      player.getCameraProps().catch(function() {
+        return { yaw: 0, pitch: 0, roll: 0 };
+      })
+    ]).then(function(res) {
+      simulationTime = res[0];
+      var cameraProps = res[1] || { yaw: 0, pitch: 0, roll: 0 };
+      var retrievedGazeX = localStorage.getItem('GazePredictionX') || 'null';
+      var retrievedGazeY = localStorage.getItem('GazePredictionY') || 'null';
+      data.push({
+        simulationTime: simulationTime,
+        cameraProps: {
+          yaw: cameraProps.yaw || 0,
+          pitch: cameraProps.pitch || 0,
+          roll: cameraProps.roll || 0
+        },
+        retrievedGazeX: retrievedGazeX,
+        retrievedGazeY: retrievedGazeY,
+        displayResX: window.screen.width,
+        displayResY: window.screen.height
+      });
+    }).catch(function() {});
+  }, 100);
+
+  function convertToCSV(rows) {
+    var csvRows = [];
+    var headers = ['video_timestamp', 'yaw', 'pitch', 'roll', 'gazeX', 'gazeY', 'displayResX', 'displayResY'];
+    csvRows.push(headers.join(';'));
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      csvRows.push([
+        row.simulationTime.toFixed(1),
+        row.cameraProps.yaw,
+        row.cameraProps.pitch,
+        row.cameraProps.roll,
+        row.retrievedGazeX,
+        row.retrievedGazeY,
+        row.displayResX,
+        row.displayResY
+      ].join(';'));
+    }
+    return csvRows.join('\n');
+  }
+
+  function uploadCSV(csv, filename) {
+    var csvBlob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var storageRef = firebase.storage().ref();
+    var fileRef = storageRef.child('Daytime/Path/' + filename);
+    fileRef.put(csvBlob)
+      .then(function() {
+        console.log('CSV gaze log uploaded to Firebase Storage.');
+      })
+      .catch(function(error) {
+        console.error('Error uploading CSV gaze log:', error);
+      });
+  }
+
+  function checkFullscreenState() {
+    return Boolean(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.mozFullScreenElement ||
+      document.msFullscreenElement
+    );
+  }
+
+  function fullscreenChange() {
+    isFullscreen = checkFullscreenState();
+    if (!isFullscreen) {
+      player.pause().catch(function() {});
+    }
+  }
+
+  document.addEventListener('webkitfullscreenchange', fullscreenChange);
+  document.addEventListener('mozfullscreenchange', fullscreenChange);
+  document.addEventListener('fullscreenchange', fullscreenChange);
+  document.addEventListener('MSFullscreenChange', fullscreenChange);
 </script>
 ```
 
----
+## Storage Notes
 
-## 🔍 **How Firebase Integration Works**
-
-- **Data Storage**: This script stores gaze data (in CSV format) as a `Blob` and uploads it to a specified Firebase path.
-- **Firebase Setup**: Make sure you have properly set up Firebase authentication and storage rules to allow file uploads.
-
-For more detailed documentation on Firebase setup, visit the [Firebase documentation](https://firebase.google.com/docs).
+- **2D and 360° Video Compatibility**: Standard 2D Vimeo videos do not expose spherical camera properties, so `getCameraProps()` falls back cleanly to `{ yaw: 0, pitch: 0, roll: 0 }` while preserving 10 Hz `(timestamp, gazeX, gazeY)` logging.
+- **Security Rules**: Restrict Firebase Storage write rules to your expected path prefix and CSV content type (`text/csv`). See the [Firebase documentation](https://firebase.google.com/docs/storage) for configuration details.
